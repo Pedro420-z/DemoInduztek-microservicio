@@ -19,6 +19,18 @@ Repositorio de la app: [InduztekApp](https://github.com/eldeldeldede/InduztekApp
 
 `reportes-service` no guarda datos propios: consulta a los otros servicios por HTTP y arma las respuestas.
 
+### Comunicación entre servicios
+
+Los servicios se llaman entre sí con **OpenFeign**. Cada cliente es una interfaz con `@FeignClient(name = "usuarios-service")` (o `equipos-service`, `protocolos-service`): Feign busca el servicio por su nombre en Eureka, así que no hay URL ni puertos fijos en la configuración. Si un servicio cambia de puerto o de máquina, basta con que vuelva a registrarse en Eureka.
+
+| Servicio | Llama a |
+| --- | --- |
+| `equipos-service` | `usuarios-service` |
+| `protocolos-service` | `usuarios-service`, `equipos-service` |
+| `reportes-service` | `usuarios-service`, `equipos-service`, `protocolos-service` |
+
+Las clases `UsuariosCliente`, `EquiposCliente` y `ProtocolosCliente` envuelven a cada interfaz Feign: un 404 se devuelve como "no existe" y cualquier otra falla (servicio caído, sin instancias en Eureka o tiempo agotado) como **503**. Los tiempos máximos (2 s de conexión y 5 s de respuesta) están en `application.properties`.
+
 La app Android habla solo con el gateway (`http://<host>:8080`). Cada microservicio se registra en Eureka con su nombre y el gateway lo encuentra ahí (`lb://usuarios-service`, etc.).
 
 ## Requisitos
