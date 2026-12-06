@@ -13,11 +13,15 @@ Repositorio de la app: [InduztekApp](https://github.com/eldeldeldede/InduztekApp
 | `eureka-server` | 8761 | — | Registro y descubrimiento de los microservicios |
 | `api-gateway` | 8080 | — | Punto único de entrada: enruta `/api/...` al servicio correspondiente |
 | `usuarios-service` | 8081 | `usuarios_db` | Roles, usuarios, inicio de sesión, cambio y recuperación de contraseña |
-| `equipos-service` | 8082 | `equipos_db` | Regiones, comunas, tipos de equipo, instalaciones y equipos |
+| `equipos-service` | 8082 | `equipos_db` | Regiones, comunas, tipos de equipo, instalaciones, equipos y fotos de placa |
 | `protocolos-service` | 8083 | `protocolos_db` | Protocolos, pruebas y mediciones, instrumentos y calibraciones, visitas, actas y cierre de visita |
 | `reportes-service` | 8084 | `reportes_db` | Consultas que combinan los otros tres: historial de equipos, actas y protocolos atrasados |
 
 `reportes-service` no guarda datos propios: consulta a los otros servicios por HTTP y arma las respuestas.
+
+### Fotos de placa
+
+La app sube la foto de la placa de cada equipo a `equipos-service` (`POST /api/equipos/{id}/foto`, multipart, JPG de hasta 5 MB). El archivo se guarda en la carpeta `fotos-equipos/` del servidor (configurable con `induztek.fotos.directorio`) y en la tabla `equipo` queda solo su URL (`foto_url`). La imagen se descarga con `GET /api/equipos/{id}/foto`.
 
 ### Comunicación entre servicios
 

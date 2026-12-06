@@ -45,7 +45,7 @@ class EquipoControllerTest {
 
     private EquipoResponse respuesta() {
         return new EquipoResponse(1L, 1L, "Planta Lampa", 5L, "TR-01", 1L, "Transformador", "PRIMARIO",
-                "ABB", null, null, 2020, new BigDecimal("1000"), null, null, null, null, null);
+                "ABB", null, null, 2020, new BigDecimal("1000"), null, null, null, null, null, null);
     }
 
     @Test

@@ -20,6 +20,7 @@ public record EquipoResponse(
         BigDecimal tensionSecundariaKv,
         BigDecimal corrienteNominalA,
         BigDecimal maxContactosUohm,
-        String observaciones
+        String observaciones,
+        String fotoUrl
 ) {
 }

@@ -176,7 +176,8 @@ public class EquipoService {
                 equipo.getTensionSecundariaKv(),
                 equipo.getCorrienteNominalA(),
                 equipo.getMaxContactosUohm(),
-                equipo.getObservaciones()
+                equipo.getObservaciones(),
+                equipo.getFotoUrl()
         );
     }
 }

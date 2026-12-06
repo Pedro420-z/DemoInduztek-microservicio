@@ -33,3 +33,6 @@ build/
 .vscode/
 
 correo.local.bat
+
+# Fotos de placa subidas desde la app (se generan al usar el sistema)
+fotos-equipos/

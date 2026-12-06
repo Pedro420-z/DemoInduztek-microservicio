@@ -71,4 +71,8 @@ public class Equipo {
 
     @Column(columnDefinition = "TEXT")
     private String observaciones;
+
+    // Solo la dirección de la foto de placa; el archivo se guarda en una carpeta del servidor (AlmacenFotos).
+    @Column(name = "foto_url", length = 200)
+    private String fotoUrl;
 }
