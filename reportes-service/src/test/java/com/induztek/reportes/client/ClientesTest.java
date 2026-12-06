@@ -5,102 +5,53 @@ import com.induztek.reportes.dto.InstalacionExterno;
 import com.induztek.reportes.dto.ProtocoloExterno;
 import com.induztek.reportes.dto.UsuarioExterno;
 import com.induztek.reportes.dto.VisitaExterno;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.net.ServerSocket;
-import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class ClientesTest {
 
-    private static final String USUARIO = "{\"id\":7,\"rolId\":2,\"rolCodigo\":\"CLIENTE\",\"rolNombre\":\"Cliente\","
-            + "\"rut\":\"11111111-1\",\"nombre\":\"Ana\",\"correo\":\"a@b.cl\",\"telefono\":null,\"activo\":true,"
-            + "\"giro\":null,\"contactoNombre\":null,\"contactoCargo\":null,\"debeCambiarContrasena\":false}";
-    private static final String EQUIPO = "{\"id\":5,\"instalacionId\":2,\"instalacionNombre\":\"Planta\",\"clienteId\":30,"
-            + "\"tag\":\"TR-01\",\"tipoEquipoId\":1,\"tipoEquipoNombre\":\"Transformador\",\"clasificacion\":\"POTENCIA\","
-            + "\"marca\":null,\"modelo\":null,\"numeroSerie\":null,\"anioFabricacion\":2015,\"potenciaKva\":1000,"
-            + "\"tensionPrimariaKv\":13.2,\"tensionSecundariaKv\":0.4,\"corrienteNominalA\":null,\"maxContactosUohm\":150.5,"
-            + "\"observaciones\":null}";
-    private static final String INSTALACION = "{\"id\":2,\"clienteId\":30,\"nombre\":\"Planta Norte\",\"ubicacion\":\"Ruta 5\","
-            + "\"comunaId\":1,\"comunaNombre\":\"Santiago\",\"regionId\":13,\"regionNombre\":\"Metropolitana\","
-            + "\"observacionesAcceso\":null}";
-    private static final String VISITA = "{\"id\":4,\"numeroOt\":\"OT-1\",\"instalacionId\":2,\"fecha\":\"2026-11-16\","
-            + "\"tipoVisita\":\"SOLO_PRUEBAS\",\"ingenieroId\":10,\"participantesIds\":[20],"
-            + "\"fechaHoraCierre\":\"2026-11-16T12:00:00\",\"cerrada\":true,\"recepcion\":{\"receptorNombre\":\"Luis\","
-            + "\"receptorRut\":\"2-7\",\"receptorCargo\":\"Jefe\",\"fechaHoraRecepcion\":\"2026-11-16T13:00:00\"}}";
-    private static final String PROTOCOLO = "{\"id\":1,\"numero\":\"PT-2026-0001\",\"visitaId\":4,\"visitaNumeroOt\":\"OT-1\","
-            + "\"equipoId\":5,\"usuarioRegistraId\":8,\"fechaHoraPrueba\":\"2026-11-16T10:00:00\",\"temperaturaC\":20,"
-            + "\"humedadPct\":50,\"descripcionMantenimiento\":null,\"observaciones\":null,\"estado\":\"FORMALIZADO\","
-            + "\"protocoloReemplazadoId\":null,\"resultadoGlobal\":\"APROBADO\",\"atrasado\":false,"
-            + "\"pruebas\":[{\"id\":1,\"tipoPruebaId\":1,\"tipoPruebaCodigo\":\"AISLACION\",\"tipoPruebaNombre\":\"Aislación\","
-            + "\"elemento\":\"AT-BT\",\"momento\":\"UNICA\",\"realizada\":true,\"motivoNoRealizada\":null,"
-            + "\"instrumentoId\":3,\"resultado\":\"APROBADO\",\"valorCalculado\":2.0,\"comentario\":null,"
-            + "\"mediciones\":[{\"parametroCodigo\":\"LECTURA_1MIN\",\"parametroNombre\":\"Lectura\",\"unidad\":\"MΩ\","
-            + "\"valor\":500}]}],\"historial\":[{\"id\":1,\"estadoAnterior\":null,\"estadoNuevo\":\"BORRADOR\",\"usuarioId\":8,"
-            + "\"fechaHora\":\"2026-11-16T10:00:00\",\"motivo\":null}]}";
+    @Mock
+    private UsuariosFeign usuariosApi;
+    @Mock
+    private EquiposFeign equiposApi;
+    @Mock
+    private ProtocolosFeign protocolosApi;
 
-    private HttpServer servidor;
+    private UsuariosCliente usuarios;
+    private EquiposCliente equipos;
+    private ProtocolosCliente protocolos;
 
     @BeforeEach
-    void iniciar() throws IOException {
-        Map<String, String> rutas = Map.of(
-                "/api/usuarios/7", USUARIO,
-                "/api/equipos/5?clienteId=30", EQUIPO,
-                "/api/equipos/5", EQUIPO,
-                "/api/equipos?clienteId=30", "[" + EQUIPO + "]",
-                "/api/equipos", "[" + EQUIPO + "]",
-                "/api/instalaciones?clienteId=30", "[" + INSTALACION + "]",
-                "/api/protocolos?equipoId=5&estado=FORMALIZADO", "[" + PROTOCOLO + "]",
-                "/api/protocolos?atrasados=true", "[]",
-                "/api/visitas?instalacionId=2&cerrada=true", "[" + VISITA + "]");
-        servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        servidor.createContext("/", exchange -> {
-            String uri = exchange.getRequestURI().toString();
-            if (uri.startsWith("/api/protocolos?visitaId=9")) {
-                responder(exchange, 500, "{}");
-            } else if (uri.equals("/api/equipos/6") || uri.equals("/api/equipos?clienteId=31")) {
-                responder(exchange, 200, "");
-            } else if (rutas.containsKey(uri)) {
-                responder(exchange, 200, rutas.get(uri));
-            } else {
-                responder(exchange, 404, "{}");
-            }
-        });
-        servidor.start();
+    void preparar() {
+        usuarios = new UsuariosCliente(usuariosApi);
+        equipos = new EquiposCliente(equiposApi);
+        protocolos = new ProtocolosCliente(protocolosApi);
     }
 
-    @AfterEach
-    void detener() {
-        servidor.stop(0);
+    private static EquipoExterno transformador() {
+        return new EquipoExterno(5L, 2L, "Planta", 30L, "TR-01", 1L, "Transformador", "POTENCIA",
+                null, null, null, 2015, null, null, null, null, null, null);
     }
 
-    private String url() {
-        return "http://127.0.0.1:" + servidor.getAddress().getPort();
-    }
-
-    private static void responder(HttpExchange exchange, int codigo, String cuerpo) throws IOException {
-        byte[] bytes = cuerpo.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().add("Content-Type", "application/json");
-        exchange.sendResponseHeaders(codigo, bytes.length == 0 ? -1 : bytes.length);
-        try (OutputStream salida = exchange.getResponseBody()) {
-            salida.write(bytes);
-        }
+    private static ProtocoloExterno protocolo() {
+        return new ProtocoloExterno(1L, "PT-2026-0001", 4L, "OT-1", 5L, 8L, null, null, null, null, null,
+                "FORMALIZADO", null, "APROBADO", false, List.of(), List.of());
     }
 
     private void assertNoDisponible(Runnable accion) {
@@ -110,88 +61,76 @@ class ClientesTest {
 
     @Test
     void usuarios_buscaPorIdYDevuelveVacioSiNoExiste() {
-        UsuariosCliente cliente = new UsuariosCliente(url());
+        when(usuariosApi.buscar(7L)).thenReturn(new UsuarioExterno(7L, 4L, "CLIENTE", "Cliente", "11111111-1",
+                "Ana", "a@b.cl", null, true, null, null, null, false));
+        when(usuariosApi.buscar(99L)).thenThrow(FallasFeign.noEncontrado());
 
-        Optional<UsuarioExterno> usuario = cliente.buscar(7L);
+        Optional<UsuarioExterno> usuario = usuarios.buscar(7L);
 
         assertTrue(usuario.isPresent());
         assertEquals("CLIENTE", usuario.get().rolCodigo());
-        assertFalse(cliente.buscar(99L).isPresent());
+        assertFalse(usuarios.buscar(99L).isPresent());
     }
 
     @Test
     void equipos_obtieneConYSinFiltroDeCliente() {
-        EquiposCliente cliente = new EquiposCliente(url());
+        when(equiposApi.obtener(5L, 30L)).thenReturn(transformador());
+        when(equiposApi.obtener(5L, null)).thenReturn(transformador());
+        when(equiposApi.obtener(5L, 31L)).thenThrow(FallasFeign.noEncontrado());
 
-        Optional<EquipoExterno> conFiltro = cliente.obtener(5L, 30L);
-
-        assertTrue(conFiltro.isPresent());
-        assertEquals("TR-01", conFiltro.get().tag());
-        assertTrue(cliente.obtener(5L, null).isPresent());
-        assertFalse(cliente.obtener(5L, 31L).isPresent());
+        assertEquals("TR-01", equipos.obtener(5L, 30L).get().tag());
+        assertTrue(equipos.obtener(5L, null).isPresent());
+        assertFalse(equipos.obtener(5L, 31L).isPresent());
     }
 
     @Test
     void equipos_listaEquiposEInstalaciones() {
-        EquiposCliente cliente = new EquiposCliente(url());
+        when(equiposApi.listar(30L)).thenReturn(List.of(transformador()));
+        when(equiposApi.instalaciones(30L)).thenReturn(List.of(new InstalacionExterno(2L, 30L, "Planta Norte",
+                "Ruta 5", 1L, "Santiago", 13L, "Metropolitana", null)));
 
-        List<EquipoExterno> equipos = cliente.listar(30L);
-        List<InstalacionExterno> instalaciones = cliente.instalaciones(30L);
+        List<InstalacionExterno> instalaciones = equipos.instalaciones(30L);
 
-        assertEquals(1, equipos.size());
-        assertEquals(1, cliente.listar(null).size());
+        assertEquals(1, equipos.listar(30L).size());
         assertEquals("Planta Norte", instalaciones.get(0).nombre());
     }
 
     @Test
-    void protocolos_listaProtocolosConSusPruebasEHistorial() {
-        ProtocolosCliente cliente = new ProtocolosCliente(url());
+    void protocolos_listaProtocolosYVisitas() {
+        when(protocolosApi.protocolos(5L, null, "FORMALIZADO", null)).thenReturn(List.of(protocolo()));
+        when(protocolosApi.visitas(2L, true)).thenReturn(List.of(new VisitaExterno(4L, "OT-1", 2L,
+                LocalDate.of(2026, 11, 16), "SOLO_PRUEBAS", 10L, List.of(20L), null, true, null)));
 
-        List<ProtocoloExterno> protocolos = cliente.protocolos(5L, null, "FORMALIZADO", null);
-
-        assertEquals(1, protocolos.size());
-        ProtocoloExterno protocolo = protocolos.get(0);
-        assertEquals("PT-2026-0001", protocolo.numero());
-        assertEquals("APROBADO", protocolo.resultadoGlobal());
-        assertEquals("MΩ", protocolo.pruebas().get(0).mediciones().get(0).unidad());
-        assertEquals("BORRADOR", protocolo.historial().get(0).estadoNuevo());
-        assertTrue(cliente.protocolos(null, null, null, true).isEmpty());
-    }
-
-    @Test
-    void protocolos_listaLasVisitasCerradasConSuRecepcion() {
-        List<VisitaExterno> visitas = new ProtocolosCliente(url()).visitas(2L, true);
-
-        assertEquals(1, visitas.size());
-        assertEquals("OT-1", visitas.get(0).numeroOt());
-        assertEquals("Luis", visitas.get(0).recepcion().receptorNombre());
-    }
-
-    @Test
-    void consultas_siElServicioFalla_lanzan503() {
-        ProtocolosCliente cliente = new ProtocolosCliente(url());
-
-        assertNoDisponible(() -> cliente.protocolos(null, 9L, null, null));
-        assertNoDisponible(() -> cliente.visitas(99L, true));
+        assertEquals("PT-2026-0001", protocolos.protocolos(5L, null, "FORMALIZADO", null).get(0).numero());
+        assertEquals("OT-1", protocolos.visitas(2L, true).get(0).numeroOt());
     }
 
     @Test
     void consultas_conCuerpoVacio_devuelvenVacio() {
-        EquiposCliente cliente = new EquiposCliente(url());
+        when(equiposApi.obtener(6L, null)).thenReturn(null);
+        when(equiposApi.listar(31L)).thenReturn(null);
 
-        assertFalse(cliente.obtener(6L, null).isPresent());
-        assertTrue(cliente.listar(31L).isEmpty());
+        assertFalse(equipos.obtener(6L, null).isPresent());
+        assertTrue(equipos.listar(31L).isEmpty());
     }
 
     @Test
-    void consultas_siElServicioNoResponde_lanzan503() throws IOException {
-        int puertoLibre;
-        try (ServerSocket socket = new ServerSocket(0)) {
-            puertoLibre = socket.getLocalPort();
-        }
-        String urlCaida = "http://127.0.0.1:" + puertoLibre;
+    void consultas_siElServicioFalla_lanzan503() {
+        when(protocolosApi.protocolos(null, 9L, null, null)).thenThrow(FallasFeign.errorServidor());
+        when(protocolosApi.visitas(99L, true)).thenThrow(FallasFeign.noEncontrado());
+        when(equiposApi.obtener(5L, null)).thenThrow(FallasFeign.errorServidor());
 
-        assertNoDisponible(() -> new UsuariosCliente(urlCaida).buscar(7L));
-        assertNoDisponible(() -> new EquiposCliente(urlCaida).listar(null));
+        assertNoDisponible(() -> protocolos.protocolos(null, 9L, null, null));
+        assertNoDisponible(() -> protocolos.visitas(99L, true));
+        assertNoDisponible(() -> equipos.obtener(5L, null));
+    }
+
+    @Test
+    void consultas_siElServicioNoRespondeONoEstaEnEureka_lanzan503() {
+        when(usuariosApi.buscar(7L)).thenThrow(FallasFeign.sinConexion());
+        when(equiposApi.listar(null)).thenThrow(FallasFeign.sinInstancias());
+
+        assertNoDisponible(() -> usuarios.buscar(7L));
+        assertNoDisponible(() -> equipos.listar(null));
     }
 }

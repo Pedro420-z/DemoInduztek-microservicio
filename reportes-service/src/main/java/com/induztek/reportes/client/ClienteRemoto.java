@@ -1,51 +1,37 @@
 package com.induztek.reportes.client;
 
-import org.springframework.core.ParameterizedTypeReference;
+import feign.FeignException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.util.UriBuilder;
 
-import java.net.URI;
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
+// Base de los clientes: traduce las fallas de Feign. 404 significa que no existe y cualquier otra falla es 503.
 public abstract class ClienteRemoto {
 
-    private static final Duration TIEMPO_CONEXION = Duration.ofSeconds(2);
-    private static final Duration TIEMPO_RESPUESTA = Duration.ofSeconds(5);
-
-    private final RestClient cliente;
     private final String servicio;
 
-    protected ClienteRemoto(String urlBase, String servicio) {
-        SimpleClientHttpRequestFactory fabrica = new SimpleClientHttpRequestFactory();
-        fabrica.setConnectTimeout(TIEMPO_CONEXION);
-        fabrica.setReadTimeout(TIEMPO_RESPUESTA);
-        this.cliente = RestClient.builder().baseUrl(urlBase).requestFactory(fabrica).build();
+    protected ClienteRemoto(String servicio) {
         this.servicio = servicio;
     }
 
-    protected <T> Optional<T> consultar(Function<UriBuilder, URI> uri, Class<T> tipo) {
+    protected <T> Optional<T> consultar(Supplier<T> llamada) {
         try {
-            return Optional.ofNullable(cliente.get().uri(uri).retrieve().body(tipo));
-        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.ofNullable(llamada.get());
+        } catch (FeignException.NotFound e) {
             return Optional.empty();
-        } catch (RestClientException e) {
+        } catch (FeignException e) {
             throw noDisponible();
         }
     }
 
-    protected <T> List<T> consultarLista(Function<UriBuilder, URI> uri, ParameterizedTypeReference<List<T>> tipo) {
+    protected <T> List<T> consultarLista(Supplier<List<T>> llamada) {
         try {
-            List<T> lista = cliente.get().uri(uri).retrieve().body(tipo);
+            List<T> lista = llamada.get();
             return lista == null ? List.of() : lista;
-        } catch (RestClientException e) {
+        } catch (FeignException e) {
             throw noDisponible();
         }
     }
