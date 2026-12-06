@@ -28,7 +28,7 @@ class UsuariosClienteTest {
 
     private static UsuarioExterno ana() {
         return new UsuarioExterno(7L, 2L, "INGENIERO", "Ingeniero", "11111111-1", "Ana Torres",
-                "ana@induztek.cl", null, true, null, null, false);
+                "ana@induztek.cl", null, true, null, null,null, false);
     }
 
     private void assertNoDisponible(Runnable accion) {
